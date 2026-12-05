@@ -27,6 +27,7 @@ Your code keeps reading `IConfiguration`, `IOptions<T>` and connection strings e
 - [Logging](#logging)
 - [Using it without AddSecretServer](#using-it-without-addsecretserver)
 - [Reading secrets in code](#reading-secrets-in-code)
+- [Using it before it's on nuget.org](#using-it-before-its-on-nugetorg)
 - [Security notes](#security-notes)
 - [Limitations](#limitations)
 
@@ -37,6 +38,8 @@ Your code keeps reading `IConfiguration`, `IOptions<T>` and connection strings e
 ```sh
 dotnet add package Shazmodan.SecretServer.Configuration
 ```
+
+Not on nuget.org yet, or want to try unreleased changes? See [Using it before it's on nuget.org](#using-it-before-its-on-nugetorg).
 
 **2. Point it at Secret Server and use placeholders** (`appsettings.json`)
 
@@ -479,6 +482,85 @@ Secret secret = await client.GetSecretAsync(1234);   // secret.Fields["password"
 ```
 
 Create one client and reuse it. It caches its access token.
+
+## Using it before it's on nuget.org
+
+You can use the package from a local copy of this repository, for example before the first release or to try
+unreleased changes. Both ways below start from a clone:
+
+```sh
+git clone https://github.com/shazmodan/SecretServer.Configuration.git
+```
+
+Building or packing the library needs the .NET 11 SDK (it builds the .NET 8 and 10 versions too). Your app only
+needs the SDK for its own target. While the repository is private, cloning it needs access to it.
+
+### Option A: reference the project directly (quickest)
+
+Point your app at the library's project file. Your app then builds the library from source, and code changes show
+up on the next build.
+
+```sh
+dotnet add reference ../SecretServer.Configuration/src/Shazmodan.SecretServer.Configuration/Shazmodan.SecretServer.Configuration.fsproj
+```
+
+This works from both C# and F# projects (the [samples](#samples) do exactly this). Use it while developing; it ties
+your app to the folder layout on your machine.
+
+### Option B: build a package into a local folder (closest to the real thing)
+
+Your app installs it like any NuGet package, so switching to nuget.org later is a one-line change.
+
+**1. Pack it** with a version of your choosing:
+
+```sh
+cd SecretServer.Configuration
+dotnet pack src/Shazmodan.SecretServer.Configuration -c Release -o /path/to/local-packages -p:MinVerVersionOverride=0.1.0-local.1
+```
+
+**2. Add the folder as a package source.** Create a `nuget.config` next to your app's project (or solution) file:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="local" value="/path/to/local-packages" />
+  </packageSources>
+  <packageSourceMapping>
+    <!-- Everything comes from nuget.org... -->
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+    <!-- ...except this package, which comes only from your folder. -->
+    <packageSource key="local">
+      <package pattern="Shazmodan.SecretServer.Configuration" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+```
+
+If you already have a `nuget.config`, add the `local` source and its `packageSourceMapping` entry to it.
+
+The mapping matters: without it, NuGet may take a package with the same ID and version from nuget.org instead of
+your folder, and anyone could publish one there. Keep the folder on your own machine and keep this `nuget.config`
+out of source control; to share builds with a team, use a feed only trusted people can write to.
+
+**3. Install it:**
+
+```sh
+dotnet add package Shazmodan.SecretServer.Configuration --version 0.1.0-local.1
+```
+
+Everything else works as described in this README.
+
+**Updating it:** pack again with a **new** version (`0.1.0-local.2`, and so on) and run `dotnet add package` with that
+version. NuGet caches packages by version, so repacking under the same version keeps giving you the old one (if you did, run
+`dotnet nuget locals global-packages --clear`).
+
+**When it's on nuget.org:** remove the `local` source and its mapping from `nuget.config` (or delete the file) and install the
+released version: `dotnet add package Shazmodan.SecretServer.Configuration`.
 
 ## Security notes
 

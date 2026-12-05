@@ -30,6 +30,9 @@ CI does not set them, so CI never needs access to a Secret Server.
 ## Releasing
 
 Versions come from git tags via [MinVer](https://github.com/adamralph/minver): tag `v0.1.0` and the package is `0.1.0`.
+
+Before the **first** release, remove the README section "Using it before it's on nuget.org" and the Quick start line
+that links to it. The README is also the package page on nuget.org.
 Pushing a `v*` tag runs `.github/workflows/release.yml`:
 
 1. **build**: refuses tags that don't point at a commit on `main`, then builds, tests and packs. It has no publishing
