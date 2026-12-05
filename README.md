@@ -25,6 +25,7 @@ Your code keeps reading `IConfiguration`, `IOptions<T>` and connection strings e
 - [All settings](#all-settings)
 - [Reloading rotated secrets](#reloading-rotated-secrets)
 - [Logging](#logging)
+- [Using it without AddSecretServer](#using-it-without-addsecretserver)
 - [Reading secrets in code](#reading-secrets-in-code)
 - [Security notes](#security-notes)
 - [Limitations](#limitations)
@@ -369,6 +370,102 @@ builder.Configuration.AddSecretServer(options => options.LoggerFactory = startup
 
 Without one, it stays silent and reports problems only through exceptions.
 
+## Using it without AddSecretServer
+
+You don't have to plug the package into `builder.Configuration`. `SecretServerResolver` applies the same rules on
+its own: placeholders, optional `?`, explicit mappings, error handling. Use it in console tools, scripts, tests, or
+anywhere you have a string or a set of settings and no configuration builder.
+
+Settings are the same `SecretServerOptions` as everywhere else. Build them in code, or read them from configuration
+with `SecretServerOptions.FromConfiguration(...)`.
+
+**Resolve one string (C#)**
+
+```csharp
+using Shazmodan.SecretServer.Configuration;
+
+var options = new SecretServerOptions
+{
+    Url = "https://secretserver.example.com/SecretServer",
+    Auth = { Type = SecretServerAuthType.Windows },
+};
+
+using var resolver = new SecretServerResolver(options);
+
+string connectionString = await resolver.ResolveAsync(
+    "Server=db;User Id=${secretserver:1234:username};Password=${secretserver:1234:password};");
+// -> "Server=db;User Id=app_user;Password=<real password>;"
+```
+
+**Resolve one string (F#)**
+
+```fsharp
+open Shazmodan.SecretServer.Configuration
+
+let options = SecretServerOptions(Url = "https://secretserver.example.com/SecretServer")
+options.Auth.Type <- SecretServerAuthType.Windows
+
+use resolver = new SecretServerResolver(options)
+
+let connectionString =
+    resolver.ResolveAsync("Server=db;User Id=${secretserver:1234:username};Password=${secretserver:1234:password};")
+    |> Async.AwaitTask
+    |> Async.RunSynchronously
+```
+
+**Resolve a whole set of settings (C#)**, e.g. a dictionary you loaded yourself:
+
+```csharp
+var settings = new Dictionary<string, string>
+{
+    ["Smtp:Host"]     = "smtp.example.com",
+    ["Smtp:Password"] = "${secretserver:42:password}",
+    ["Api:Key"]       = "${secretserver:77:api-key?}",   // optional
+};
+
+IReadOnlyDictionary<string, string> resolved = await resolver.ResolveAsync(settings);
+// resolved["Smtp:Host"]     == "smtp.example.com"   (unchanged)
+// resolved["Smtp:Password"] == "<real password>"
+// resolved["Api:Key"]       == "" if secret 77 doesn't exist
+```
+
+**Resolve a whole set of settings (F#)**
+
+```fsharp
+let settings =
+    dict [ "Smtp:Host", "smtp.example.com"
+           "Smtp:Password", "${secretserver:42:password}" ]
+
+let resolved = resolver.ResolveAsync(settings).Result
+printfn "%s" resolved["Smtp:Host"]
+```
+
+You can also pass any `IConfiguration`: `await resolver.ResolveAsync(configuration)`.
+
+Explicit mappings from `options.Secrets` are applied to key/value sets exactly as in the provider. Their keys are
+added to the result, and they win over placeholders with a warning. A single string has no keys, so mappings don't
+apply there.
+
+**What you get back:**
+- Key/value sets come back **complete**: every key you passed in, with placeholders replaced, plus the mapped keys.
+  (`AddSecretServer` adds only the keys it changes, because the configuration system merges them for you.)
+- Failures throw `SecretServerException` and list every problem, exactly as described in
+  [What happens when something fails](#5-what-happens-when-something-fails).
+
+**Only resolve text you trust.** The resolver replaces any placeholder it finds, for any secret the account can
+read. That applies to every value in a key/value set or `IConfiguration` you pass in, not just single strings.
+Never pass it text an outside party can influence, such as user input, request headers, webhook bodies or
+user-supplied templates. Someone could write `${secretserver:<id>:password}` into it and read back the result. Don't
+show `SecretServerException` messages to untrusted callers either: they list secret IDs and field names. Give the
+account access to only the secrets the app needs.
+
+**The result is as sensitive as the secrets in it.** A key/value result holds every key you passed in. That includes
+`SecretServer:Auth:*` credentials if your `IConfiguration` had them. Don't log or serialize the whole set.
+
+**Reuse one resolver.** It holds an HTTP connection and caches its access token, so create it once and dispose it
+when you're done. To fetch a single field by ID with no placeholders, `SecretServerClient.GetFieldAsync` still
+works (see [Reading secrets in code](#reading-secrets-in-code)).
+
 ## Reading secrets in code
 
 For on-demand lookups, use `SecretServerClient` directly:
@@ -391,6 +488,8 @@ Create one client and reuse it. It caches its access token.
   or plant a placeholder in a key your app exposes. Protect those sources the same way you'd protect a secret.
   If they aren't fully trusted, set `Url` in code:
   `AddSecretServer(o => o.Url = "https://secretserver.example.com/SecretServer")`.
+- **`SecretServerResolver` resolves whatever text it's given.** Only pass it trusted text (see
+  [Using it without AddSecretServer](#using-it-without-addsecretserver)).
 - **Resolved values are ordinary configuration.** Anything that dumps `IConfiguration` (debug endpoints,
   `GetDebugView()`, logging the whole configuration, exception pages showing configuration) will show the real
   secrets. Don't expose those in production.
