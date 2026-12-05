@@ -396,12 +396,12 @@ let ``reload picks up rotated secrets and fires change tokens`` () =
             o.ReloadInterval <- Nullable(TimeSpan.FromMilliseconds 100.0))
 
     Assert.Equal("db-pass", config["Db:Password"])
-    let mutable changed = false
-    config.GetReloadToken().RegisterChangeCallback((fun _ -> changed <- true), null) |> ignore
+    use changed = new ManualResetEventSlim(false)
+    config.GetReloadToken().RegisterChangeCallback((fun _ -> changed.Set()), null) |> ignore
 
     s.AddSecret(1234, "Main DB", [ field "username" "db-user"; field "password" "rotated" ])
-    waitUntil (fun () -> config["Db:Password"] = "rotated")
-    Assert.True(changed)
+    // The data is swapped before the change token fires, so wait for both.
+    waitUntil (fun () -> config["Db:Password"] = "rotated" && changed.IsSet)
     (box config :?> IDisposable).Dispose()
 
 [<Fact>]
