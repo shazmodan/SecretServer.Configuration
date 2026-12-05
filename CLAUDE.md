@@ -31,8 +31,11 @@ The compile order below matches the `.fsproj`.
 | `Authentication.fs` | `IAuth`, `TokenAuth`, Windows and custom auth, HTTP handler |
 | `SecretServerClient.fs` | Public `Secret` and `SecretServerClient`; `ClientErrors` maps HTTP and transport failures |
 | `Resolver.fs` | Turns placeholders and mappings into configuration keys |
+| `SecretServerResolver.fs` | Public standalone API: resolves strings and key/value sets without `AddSecretServer` |
 | `ConfigurationProvider.fs` | Provider and source; rebuilds the earlier sources; timer-based reload |
 | `ConfigurationExtensions.fs` | `AddSecretServer` |
+
+Ideas agreed on but not built yet are in `FutureWork.md`.
 
 Tests use `FakeSecretServer`, an in-memory `HttpMessageHandler`, from `tests/.../Fakes.fs`.
 
@@ -101,7 +104,8 @@ The fake server encodes assumptions. Treat these as open questions:
 
 ## Workflow
 
-- Branches are named `claude/<at most five lowercase hyphenated words>`. Work goes through PRs into `main`.
+- Branches are named `feature/<summary>` (or `fix/<summary>` for bug fixes), with at most five lowercase hyphenated
+  words. Work goes through PRs into `main`.
 - **Before any commit or push:** all tests pass (Release and Debug), and both the `reviewer` and
   `security-reviewer` agents have approved.
 - **Review findings:** fix every finding, or record why you're skipping it in the PR description. Ask the owner before
