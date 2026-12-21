@@ -48,7 +48,7 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
-    environment: nuget-release # add required reviewers to this environment in the repo settings
+    environment: nuget # must match the environment in the nuget.org trusted publishing policy
     permissions:
       id-token: write # nuget.org trusted publishing (OIDC)
     steps:
@@ -63,18 +63,14 @@ jobs:
 
       - name: NuGet login (trusted publishing)
         id: login
-        if: vars.NUGET_USER != ''
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
-          user: ${{ vars.NUGET_USER }}
+          user: ${{ secrets.NUGET_USER }}
 
+      # No --skip-duplicate: if the version already exists, the run must fail rather than look published.
       - name: Push to nuget.org
         env:
-          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY || secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::error::No NuGet credentials: set the NUGET_USER variable (trusted publishing) or the NUGET_API_KEY secret."
-            exit 1
-          fi
           dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" \
-            --source https://api.nuget.org/v3/index.json --skip-duplicate
+            --source https://api.nuget.org/v3/index.json
