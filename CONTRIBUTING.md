@@ -34,7 +34,7 @@ Versions come from git tags via [MinVer](https://github.com/adamralph/minver): t
 The README is packed as the package page on nuget.org and can't be changed for a published version, so make sure it's
 ready before tagging.
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`:
+Pushing a `v*` tag runs `.github/workflows/publish.yml`:
 
 1. **build**: refuses tags that don't point at a commit on `main`, then builds, tests and packs. It has no publishing
    credentials.
@@ -50,7 +50,7 @@ the job won't help: upload the `.snupkg` from the run's `packages` artifact by h
 One-time setup:
 
 - nuget.org → *Account → Trusted Publishing → Add policy*: owner `shazmodan`, repository `SecretServer.Configuration`,
-  workflow `release.yml`, environment `nuget`.
+  workflow `publish.yml`, environment `nuget`.
 - GitHub → *Settings → Environments → nuget*: add yourself as a required reviewer, and limit deployment to
   `v*` tags.
 - GitHub → *Settings → Rules → Rulesets*: add an active tag ruleset for `v*` that restricts creating, updating and
