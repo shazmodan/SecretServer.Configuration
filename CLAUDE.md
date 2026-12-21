@@ -114,6 +114,6 @@ The fake server encodes assumptions. Treat these as open questions:
   `gh pr merge --squash --delete-branch`.
 - Pushing a `v*` tag publishes to nuget.org, which can't be undone. Only the owner decides when to tag, and when to
   make the repo public. This is a process rule. The workflow enforces only that the tag points at a commit on `main`.
-  Required reviewers on the `nuget-release` environment are a GitHub setting the owner may not have turned on yet.
+  Required reviewers on the `nuget` environment are a GitHub setting the owner may not have turned on yet.
 - Branch protection on `main` (PR and passing CI required) gets turned on when the repo goes public.
 - GitHub Actions are pinned to commit SHAs. Update them deliberately, resolving each tag through the GitHub API.

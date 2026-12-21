@@ -31,22 +31,31 @@ CI does not set them, so CI never needs access to a Secret Server.
 
 Versions come from git tags via [MinVer](https://github.com/adamralph/minver): tag `v0.1.0` and the package is `0.1.0`.
 
-Before the **first** release, remove the README section "Using it before it's on nuget.org" and the Quick start line
-that links to it. The README is also the package page on nuget.org.
+The README is packed as the package page on nuget.org and can't be changed for a published version, so make sure it's
+ready before tagging.
+
 Pushing a `v*` tag runs `.github/workflows/release.yml`:
 
 1. **build**: refuses tags that don't point at a commit on `main`, then builds, tests and packs. It has no publishing
    credentials.
-2. **publish**: runs in the `nuget-release` environment, downloads the packages and pushes them. It's the only job
+2. **publish**: runs in the `nuget` environment, downloads the packages and pushes them. It's the only job
    that can obtain a NuGet key, and it runs no project code.
 
-Publishing uses nuget.org **trusted publishing** when the repository variable `NUGET_USER` (your nuget.org username)
-is set. Otherwise it falls back to the `NUGET_API_KEY` secret.
+Publishing uses nuget.org **trusted publishing**, so no API key is stored anywhere. The publish job exchanges a
+short-lived GitHub token for a temporary nuget.org key.
+
+The push fails if the version already exists. If the package was published but its symbols (`.snupkg`) weren't, re-running
+the job won't help: upload the `.snupkg` from the run's `packages` artifact by hand, or release a new version.
 
 One-time setup:
 
 - nuget.org → *Account → Trusted Publishing → Add policy*: owner `shazmodan`, repository `SecretServer.Configuration`,
-  workflow `release.yml`, environment `nuget-release`.
-- GitHub → *Settings → Environments → nuget-release*: add yourself as a required reviewer, and limit deployment to
-  `v*` tags. Required reviewers on private repositories need a paid GitHub plan; on public repositories they're free.
+  workflow `release.yml`, environment `nuget`.
+- GitHub → *Settings → Environments → nuget*: add yourself as a required reviewer, and limit deployment to
+  `v*` tags.
+- GitHub → *Settings → Rules → Rulesets*: add an active tag ruleset for `v*` that restricts creating, updating and
+  deleting tags and blocks force pushes, with only repository admins allowed to bypass it. Without it, anyone with
+  write access could start a release from a commit that isn't on `main`.
+- GitHub → *Settings → Environments → nuget*: add a secret `NUGET_USER` with your nuget.org username (not your email
+  address).
 - All actions are pinned to commit SHAs. Update the pins deliberately, not automatically.
