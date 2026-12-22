@@ -1,5 +1,9 @@
 # Shazmodan.SecretServer.Configuration
 
+[![NuGet](https://img.shields.io/nuget/v/Shazmodan.SecretServer.Configuration)](https://www.nuget.org/packages/Shazmodan.SecretServer.Configuration)
+[![CI](https://github.com/shazmodan/SecretServer.Configuration/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shazmodan/SecretServer.Configuration/actions/workflows/ci.yml)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/shazmodan)
+
 > **Unofficial.** This project is not affiliated with, endorsed by, or supported by Delinea.
 > "Secret Server" is a product of Delinea Inc.
 
